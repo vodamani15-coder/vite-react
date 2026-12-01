@@ -1,34 +1,255 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  CHARSETS,
+  DEFAULT_OPTIONS,
+  MAX_LENGTH,
+  MIN_LENGTH,
+  calculateEntropy,
+  estimateCrackTime,
+  generatePassword,
+  getStrength,
+  type CharsetKey,
+  type PasswordOptions,
+} from './lib/password'
+import { copyToClipboard } from './lib/clipboard'
 import './App.css'
 
+const HISTORY_LIMIT = 10
+
+const CHARSET_LABELS: Record<CharsetKey, string> = {
+  uppercase: 'Uppercase (A-Z)',
+  lowercase: 'Lowercase (a-z)',
+  numbers: 'Numbers (0-9)',
+  symbols: 'Symbols (!@#$…)',
+}
+
+function charClass(c: string): string {
+  if (CHARSETS.numbers.includes(c)) return 'char-number'
+  if (CHARSETS.symbols.includes(c)) return 'char-symbol'
+  return ''
+}
+
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M3 3l18 18" />}
+    </svg>
+  )
+}
+
+function tryGenerate(options: PasswordOptions): { password: string; error: string } {
+  try {
+    return { password: generatePassword(options), error: '' }
+  } catch (e) {
+    return { password: '', error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [options, setOptions] = useState<PasswordOptions>(DEFAULT_OPTIONS)
+  const [{ password, error }, setResult] = useState({ password: '', error: '' })
+  const [history, setHistory] = useState<string[]>([])
+  const [copied, setCopied] = useState<string | null>(null)
+  const [visible, setVisible] = useState(true)
+
+  const regenerate = useCallback(() => setResult(tryGenerate(options)), [options])
+
+  useEffect(() => {
+    regenerate()
+  }, [regenerate])
+
+  useEffect(() => {
+    if (!copied) return
+    const id = setTimeout(() => setCopied(null), 1500)
+    return () => clearTimeout(id)
+  }, [copied])
+
+  const entropy = useMemo(() => calculateEntropy(options), [options])
+  const strength = getStrength(entropy)
+
+  const update = <K extends keyof PasswordOptions>(key: K, value: PasswordOptions[K]) =>
+    setOptions((o) => ({ ...o, [key]: value }))
+
+  const setLength = (value: number) => {
+    if (Number.isNaN(value)) return
+    update('length', Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.trunc(value))))
+  }
+
+  const copy = async (text: string) => {
+    if (!text || !(await copyToClipboard(text))) return
+    setCopied(text)
+    setHistory((h) => [text, ...h.filter((p) => p !== text)].slice(0, HISTORY_LIMIT))
+  }
+
+  const enabledCount = (Object.keys(CHARSETS) as CharsetKey[]).filter((k) => options[k]).length
 
   return (
-    <>
-      <div>
-        <a href="https://vitejs.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
+    <main className="app">
+      <header className="header">
+        <h1>
+          <img src="/favicon.svg" alt="" className="logo" /> Password Generator
+        </h1>
+        <p className="subtitle">
+          Strong, random passwords generated locally in your browser with the Web Crypto API.
+          Nothing is sent or stored.
         </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+      </header>
+
+      <section className="card output-card" aria-label="Generated password">
+        <div className="output">
+          <output
+            className={`password ${visible ? '' : 'masked'}`}
+            aria-live="polite"
+            data-testid="password"
+          >
+            {error ? (
+              <span className="error">{error}</span>
+            ) : visible ? (
+              [...password].map((c, i) => (
+                <span key={i} className={charClass(c)}>
+                  {c}
+                </span>
+              ))
+            ) : (
+              '•'.repeat(password.length)
+            )}
+          </output>
+          <div className="output-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setVisible((v) => !v)}
+              aria-label={visible ? 'Hide password' : 'Show password'}
+              title={visible ? 'Hide' : 'Show'}
+            >
+              <EyeIcon off={visible} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={regenerate}
+              aria-label="Generate new password"
+              title="Regenerate"
+            >
+              ↻
+            </button>
+          </div>
+        </div>
+
+        <div className={`strength strength-${strength.level}`}>
+          <div className="strength-bars" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <span key={n} className={n <= strength.score ? 'filled' : ''} />
+            ))}
+          </div>
+          <div className="strength-meta">
+            <strong>{error ? '—' : strength.label}</strong>
+            {!error && (
+              <span>
+                {Math.round(entropy)} bits of entropy · time to crack: {estimateCrackTime(entropy)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="primary"
+          onClick={() => copy(password)}
+          disabled={!password}
+        >
+          {copied === password && password ? 'Copied!' : 'Copy password'}
+        </button>
+      </section>
+
+      <section className="card" aria-label="Options">
+        <div className="length-row">
+          <label htmlFor="length-range">Length</label>
+          <input
+            type="number"
+            className="length-input"
+            min={MIN_LENGTH}
+            max={MAX_LENGTH}
+            value={options.length}
+            onChange={(e) => setLength(e.target.valueAsNumber)}
+            aria-label="Password length"
+          />
+        </div>
+        <input
+          id="length-range"
+          type="range"
+          min={MIN_LENGTH}
+          max={MAX_LENGTH}
+          value={options.length}
+          onChange={(e) => setLength(e.target.valueAsNumber)}
+        />
+
+        <fieldset className="options">
+          <legend>Include</legend>
+          {(Object.keys(CHARSET_LABELS) as CharsetKey[]).map((key) => (
+            <label key={key} className="checkbox">
+              <input
+                type="checkbox"
+                checked={options[key]}
+                disabled={options[key] && enabledCount === 1}
+                onChange={(e) => update(key, e.target.checked)}
+              />
+              {CHARSET_LABELS[key]}
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="options">
+          <legend>Exclude</legend>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={options.excludeAmbiguous}
+              onChange={(e) => update('excludeAmbiguous', e.target.checked)}
+            />
+            Ambiguous characters (I, l, 1, O, 0, o, |, quotes)
+          </label>
+          <label className="text-field">
+            <span>Custom characters to exclude</span>
+            <input
+              type="text"
+              value={options.excludeChars}
+              placeholder="e.g. {}[]"
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(e) => update('excludeChars', e.target.value)}
+            />
+          </label>
+        </fieldset>
+      </section>
+
+      {history.length > 0 && (
+        <section className="card" aria-label="Recently copied passwords">
+          <div className="history-header">
+            <h2>Recently copied (this session only)</h2>
+            <button type="button" className="link-btn" onClick={() => setHistory([])}>
+              Clear
+            </button>
+          </div>
+          <ul className="history">
+            {history.map((p) => (
+              <li key={p}>
+                <code>{visible ? p : '•'.repeat(p.length)}</code>
+                <button type="button" className="small" onClick={() => copy(p)}>
+                  {copied === p ? 'Copied!' : 'Copy'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <footer className="footer">
+        Uses <code>crypto.getRandomValues</code> with unbiased rejection sampling.
+      </footer>
+    </main>
   )
 }
 
