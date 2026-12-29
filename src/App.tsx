@@ -132,6 +132,7 @@ function App() {
   }
 
   const enabledCount = (Object.keys(CHARSETS) as CharsetKey[]).filter((k) => options[k]).length
+  const charStepMs = Math.min(28, 360 / Math.max(1, password.length))
 
   return (
     <>
@@ -190,17 +191,16 @@ function App() {
             {error ? (
               <span className="error">{error}</span>
             ) : (
-              <span
-                key={regenCount}
-                className={`password-content${regenCount > 0 ? ' password-refresh' : ''}`}
-              >
-                {visible
-                  ? [...password].map((c, i) => (
-                      <span key={i} className={charClass(c)}>
-                        {c}
-                      </span>
-                    ))
-                  : '•'.repeat(password.length)}
+              <span key={regenCount} className="password-content">
+                {[...password].map((c, i) => (
+                  <span
+                    key={i}
+                    className={`pw-char${visible ? ` ${charClass(c)}`.trimEnd() : ''}`}
+                    style={{ animationDelay: `${(i * charStepMs).toFixed(1)}ms` }}
+                  >
+                    {visible ? c : '•'}
+                  </span>
+                ))}
               </span>
             )}
           </output>

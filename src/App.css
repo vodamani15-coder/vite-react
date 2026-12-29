@@ -99,8 +99,10 @@
   display: block;
 }
 
-.password-refresh {
-  animation: password-reveal 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+.pw-char {
+  display: inline-block;
+  opacity: 0;
+  animation: char-pop 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .password {
@@ -167,16 +169,14 @@
   }
 }
 
-@keyframes password-reveal {
+@keyframes char-pop {
   from {
-    opacity: 0.25;
-    transform: translateY(4px);
-    filter: blur(2px);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.82);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -193,9 +193,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .regen-spin,
-  .password-refresh,
+  .pw-char,
   .output-flash {
     animation: none;
+  }
+
+  .pw-char {
+    opacity: 1;
+    transform: none;
   }
 
   .output-flash {
