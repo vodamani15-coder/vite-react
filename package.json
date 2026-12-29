@@ -11,6 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@localonlytools/pdf-decrypt": "^1.0.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

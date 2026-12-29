@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CHARSETS,
   DEFAULT_OPTIONS,
@@ -13,6 +13,8 @@ import {
 } from './lib/password'
 import { copyToClipboard } from './lib/clipboard'
 import './App.css'
+
+const PdfTools = lazy(() => import('./components/PdfTools'))
 
 const HISTORY_LIMIT = 10
 
@@ -59,6 +61,25 @@ function RefreshIcon({ className }: { className?: string }) {
   )
 }
 
+function PdfIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  )
+}
+
 function tryGenerate(options: PasswordOptions): { password: string; error: string } {
   try {
     return { password: generatePassword(options), error: '' }
@@ -74,6 +95,7 @@ function App() {
   const [copied, setCopied] = useState<string | null>(null)
   const [visible, setVisible] = useState(true)
   const [regenCount, setRegenCount] = useState(0)
+  const [view, setView] = useState<'password' | 'pdf'>('password')
 
   const regenerate = useCallback(() => setResult(tryGenerate(options)), [options])
 
@@ -112,16 +134,48 @@ function App() {
   const enabledCount = (Object.keys(CHARSETS) as CharsetKey[]).filter((k) => options[k]).length
 
   return (
-    <main className="app">
-      <header className="header">
-        <h1>
-          <img src="/favicon.svg" alt="" className="logo" /> Password Generator
-        </h1>
-        <p className="subtitle">
-          Strong, random passwords generated locally in your browser with the Web Crypto API.
-          Nothing is sent or stored.
-        </p>
-      </header>
+    <>
+      <nav className="top-nav" aria-label="Tool switcher">
+        <button
+          type="button"
+          className="nav-tool-btn"
+          onClick={() => setView((v) => (v === 'password' ? 'pdf' : 'password'))}
+        >
+          {view === 'password' ? (
+            <>
+              <PdfIcon /> PDF Tools
+            </>
+          ) : (
+            '← Password Generator'
+          )}
+        </button>
+      </nav>
+
+      <main className="app">
+        <header className="header">
+          <h1>
+            <img src="/favicon.svg" alt="" className="logo" />{' '}
+            {view === 'password' ? 'Password Generator' : 'PDF Tools'}
+          </h1>
+          <p className="subtitle">
+            {view === 'password'
+              ? 'Strong, random passwords generated locally in your browser with the Web Crypto API. Nothing is sent or stored.'
+              : 'Remove passwords, compress, and combine PDFs locally in your browser. Files never leave your device.'}
+          </p>
+        </header>
+
+        {view === 'pdf' ? (
+          <Suspense
+            fallback={
+              <section className="card">
+                <p className="pdf-loading">Loading PDF tools…</p>
+              </section>
+            }
+          >
+            <PdfTools />
+          </Suspense>
+        ) : (
+          <>
 
       <section className="card output-card" aria-label="Generated password">
         <div className="output">
@@ -283,10 +337,13 @@ function App() {
         </section>
       )}
 
-      <footer className="footer">
-        Uses <code>crypto.getRandomValues</code> with unbiased rejection sampling.
-      </footer>
-    </main>
+            <footer className="footer">
+              Uses <code>crypto.getRandomValues</code> with unbiased rejection sampling.
+            </footer>
+          </>
+        )}
+      </main>
+    </>
   )
 }
 

@@ -1,8 +1,32 @@
+.top-nav {
+  display: flex;
+  justify-content: flex-end;
+  padding: 1rem 1.25rem 0;
+  box-sizing: border-box;
+}
+
+.nav-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  padding: 0.48em 0.95em;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.nav-tool-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .app {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+  padding: 0.75rem 1rem 3rem;
   box-sizing: border-box;
 }
 
@@ -378,4 +402,12 @@ input[type='number']:focus {
   text-align: center;
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+.pdf-loading {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.92rem;
+  padding: 2rem 1rem;
+  margin: 0;
 }
