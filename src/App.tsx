@@ -39,6 +39,26 @@ function EyeIcon({ off }: { off: boolean }) {
   )
 }
 
+function RefreshIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+    </svg>
+  )
+}
+
 function tryGenerate(options: PasswordOptions): { password: string; error: string } {
   try {
     return { password: generatePassword(options), error: '' }
@@ -53,8 +73,14 @@ function App() {
   const [history, setHistory] = useState<string[]>([])
   const [copied, setCopied] = useState<string | null>(null)
   const [visible, setVisible] = useState(true)
+  const [regenCount, setRegenCount] = useState(0)
 
   const regenerate = useCallback(() => setResult(tryGenerate(options)), [options])
+
+  const handleRegenerate = () => {
+    regenerate()
+    setRegenCount((c) => c + 1)
+  }
 
   useEffect(() => {
     regenerate()
@@ -99,6 +125,9 @@ function App() {
 
       <section className="card output-card" aria-label="Generated password">
         <div className="output">
+          {regenCount > 0 && (
+            <span key={`flash-${regenCount}`} className="output-flash" aria-hidden="true" />
+          )}
           <output
             className={`password ${visible ? '' : 'masked'}`}
             aria-live="polite"
@@ -106,14 +135,19 @@ function App() {
           >
             {error ? (
               <span className="error">{error}</span>
-            ) : visible ? (
-              [...password].map((c, i) => (
-                <span key={i} className={charClass(c)}>
-                  {c}
-                </span>
-              ))
             ) : (
-              '•'.repeat(password.length)
+              <span
+                key={regenCount}
+                className={`password-content${regenCount > 0 ? ' password-refresh' : ''}`}
+              >
+                {visible
+                  ? [...password].map((c, i) => (
+                      <span key={i} className={charClass(c)}>
+                        {c}
+                      </span>
+                    ))
+                  : '•'.repeat(password.length)}
+              </span>
             )}
           </output>
           <div className="output-actions">
@@ -129,11 +163,14 @@ function App() {
             <button
               type="button"
               className="icon-btn"
-              onClick={regenerate}
+              onClick={handleRegenerate}
               aria-label="Generate new password"
               title="Regenerate"
             >
-              ↻
+              <RefreshIcon
+                key={regenCount}
+                className={`regen-icon${regenCount > 0 ? ' regen-spin' : ''}`}
+              />
             </button>
           </div>
         </div>

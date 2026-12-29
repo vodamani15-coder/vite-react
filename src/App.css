@@ -41,6 +41,8 @@
 }
 
 .output {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -48,6 +50,33 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
+}
+
+.output > :not(.output-flash) {
+  position: relative;
+  z-index: 1;
+}
+
+.output-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(99, 102, 241, 0.16) 50%,
+    transparent 80%
+  );
+  animation: shimmer-sweep 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.password-content {
+  display: block;
+}
+
+.password-refresh {
+  animation: password-reveal 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .password {
@@ -90,6 +119,68 @@
   font-size: 1.2rem;
   display: grid;
   place-items: center;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.12s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.regen-icon {
+  display: block;
+}
+
+.regen-spin {
+  animation: spin-once 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes spin-once {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes password-reveal {
+  from {
+    opacity: 0.25;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes shimmer-sweep {
+  from {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .regen-spin,
+  .password-refresh,
+  .output-flash {
+    animation: none;
+  }
+
+  .output-flash {
+    display: none;
+  }
+
+  .icon-btn:active {
+    transform: none;
+  }
 }
 
 .strength {
