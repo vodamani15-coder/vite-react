@@ -1,24 +1,59 @@
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
   color-scheme: light dark;
-  --bg: #0f1117;
-  --surface: #181b24;
-  --surface-2: #11141b;
-  --border: #2a2f3d;
-  --text: rgba(255, 255, 255, 0.9);
-  --muted: #9aa3b5;
+  --bg: #070912;
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-2: rgba(12, 16, 30, 0.42);
+  --border: rgba(255, 255, 255, 0.16);
+  --text: rgba(255, 255, 255, 0.94);
+  --muted: rgba(214, 224, 245, 0.68);
   --primary: #6366f1;
-  --primary-hover: #4f46e5;
+  --primary-hover: #7c7ff8;
   --success: #10b981;
   --danger: #f87171;
-  --accent-number: #60a5fa;
-  --accent-symbol: #f472b6;
-  --grid-dot: rgba(148, 163, 184, 0.14);
-  --orb-1: rgba(99, 102, 241, 0.18);
-  --orb-2: rgba(236, 72, 153, 0.12);
+  --accent-number: #7dd3fc;
+  --accent-symbol: #f9a8d4;
+
+  /* Liquid Glass material tokens */
+  --glass-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.05) 52%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  --glass-bg-hover: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.09) 55%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  --glass-bg-inset: rgba(8, 11, 22, 0.36);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-border-strong: rgba(255, 255, 255, 0.36);
+  --glass-highlight: rgba(255, 255, 255, 0.58);
+  --glass-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.44),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --glass-shadow-sm:
+    0 8px 22px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  --glass-rim-cool: rgba(125, 211, 252, 0.34);
+  --glass-rim-warm: rgba(244, 114, 182, 0.28);
+  --glass-blur: 24px;
+  --glass-sat: 185%;
+
+  /* Ambient mesh backdrop colors */
+  --grid-dot: rgba(255, 255, 255, 0.06);
+  --orb-1: rgba(99, 102, 241, 0.52);
+  --orb-2: rgba(236, 72, 153, 0.38);
+  --orb-3: rgba(56, 189, 248, 0.36);
+  --orb-4: rgba(168, 85, 247, 0.34);
 
   /* Calibrated Bézier easing tokens */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -39,6 +74,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
+  background-color: var(--bg);
 }
 
 code {
@@ -46,24 +82,29 @@ code {
 }
 
 button {
-  border-radius: 8px;
-  border: 1px solid var(--border);
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
   padding: 0.6em 1.2em;
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
   color: inherit;
-  background-color: var(--surface);
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  box-shadow: var(--glass-shadow-sm);
   cursor: pointer;
   transition:
-    border-color 0.2s var(--ease-out-quart),
-    background-color 0.2s var(--ease-out-quart),
-    color 0.2s var(--ease-out-quart),
-    box-shadow 0.2s var(--ease-out-quart);
+    border-color 0.22s var(--ease-out-quart),
+    background 0.22s var(--ease-out-quart),
+    color 0.22s var(--ease-out-quart),
+    box-shadow 0.22s var(--ease-out-quart),
+    transform 0.14s var(--ease-out-quart);
 }
 
-button:hover {
-  border-color: var(--primary);
+button:hover:not(:disabled) {
+  border-color: var(--glass-border-strong);
+  background: var(--glass-bg-hover);
 }
 
 button:focus-visible {
@@ -71,43 +112,60 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-/* Subtle ambient background (React Bits-inspired dot grid + soft drifting glow) */
+/* Vibrant luminous mesh backdrop so liquid glass genuinely refracts color & light */
 .ambient-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background:
+    radial-gradient(ellipse 90% 70% at 15% 10%, rgba(79, 70, 229, 0.24), transparent 60%),
+    radial-gradient(ellipse 80% 60% at 85% 90%, rgba(219, 39, 119, 0.2), transparent 60%),
+    var(--bg);
 }
 
 .ambient-bg::before,
 .ambient-bg::after {
   content: '';
-  position: absolute;
+  position: fixed;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.9;
+  filter: blur(85px);
   will-change: transform;
+  pointer-events: none;
 }
 
 .ambient-bg::before {
-  width: 42rem;
-  height: 42rem;
-  top: -18rem;
+  width: 44rem;
+  height: 44rem;
+  top: -14rem;
   left: -10rem;
-  background: radial-gradient(circle, var(--orb-1) 0%, transparent 70%);
-  animation: orb-drift-a 22s var(--ease-in-out-smooth) infinite alternate;
+  background:
+    radial-gradient(circle at 38% 40%, var(--orb-1) 0%, transparent 62%),
+    radial-gradient(circle at 72% 68%, var(--orb-3) 0%, transparent 56%);
+  animation: orb-drift-a 20s var(--ease-in-out-smooth) infinite alternate;
 }
 
 .ambient-bg::after {
-  width: 36rem;
-  height: 36rem;
-  bottom: -16rem;
-  right: -8rem;
-  background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
-  animation: orb-drift-b 26s var(--ease-in-out-smooth) infinite alternate;
+  width: 42rem;
+  height: 42rem;
+  bottom: -14rem;
+  right: -10rem;
+  background:
+    radial-gradient(circle at 55% 45%, var(--orb-2) 0%, transparent 60%),
+    radial-gradient(circle at 28% 66%, var(--orb-4) 0%, transparent 58%);
+  animation: orb-drift-b 24s var(--ease-in-out-smooth) infinite alternate;
+}
+
+.ambient-dots {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 35%, transparent 100%);
 }
 
 @keyframes orb-drift-a {
@@ -115,7 +173,7 @@ button:focus-visible {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(6rem, 4rem, 0) scale(1.08);
+    transform: translate3d(8rem, 6rem, 0) scale(1.12);
   }
 }
 
@@ -124,7 +182,7 @@ button:focus-visible {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(-5rem, -3.5rem, 0) scale(1.12);
+    transform: translate3d(-7rem, -5rem, 0) scale(1.15);
   }
 }
 
@@ -137,18 +195,58 @@ button:focus-visible {
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f4f5fb;
-    --surface: #ffffff;
-    --surface-2: #f7f8fc;
-    --border: #dfe2ec;
-    --text: #1d2333;
-    --muted: #5d6579;
+    --bg: #edf1fb;
+    --surface: rgba(255, 255, 255, 0.56);
+    --surface-2: rgba(255, 255, 255, 0.44);
+    --border: rgba(255, 255, 255, 0.78);
+    --text: #151b2c;
+    --muted: #4b556e;
+    --primary: #5b5ef0;
+    --primary-hover: #474ad9;
     --success: #059669;
     --danger: #dc2626;
-    --accent-number: #2563eb;
-    --accent-symbol: #db2777;
-    --grid-dot: rgba(99, 102, 241, 0.12);
-    --orb-1: rgba(99, 102, 241, 0.14);
-    --orb-2: rgba(219, 39, 119, 0.09);
+    --accent-number: #1d4ed8;
+    --accent-symbol: #be185d;
+
+    --glass-bg: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.42) 52%,
+      rgba(255, 255, 255, 0.58) 100%
+    );
+    --glass-bg-hover: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(255, 255, 255, 0.56) 55%,
+      rgba(255, 255, 255, 0.74) 100%
+    );
+    --glass-bg-inset: rgba(255, 255, 255, 0.48);
+    --glass-border: rgba(255, 255, 255, 0.88);
+    --glass-border-strong: rgba(255, 255, 255, 1);
+    --glass-highlight: rgba(255, 255, 255, 0.98);
+    --glass-shadow:
+      0 20px 48px rgba(30, 41, 82, 0.14),
+      0 4px 12px rgba(30, 41, 82, 0.08),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(99, 102, 241, 0.08);
+    --glass-shadow-sm:
+      0 8px 20px rgba(30, 41, 82, 0.1),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(30, 41, 82, 0.06);
+    --glass-rim-cool: rgba(56, 189, 248, 0.28);
+    --glass-rim-warm: rgba(236, 72, 153, 0.22);
+
+    --grid-dot: rgba(79, 70, 229, 0.12);
+    --orb-1: rgba(99, 102, 241, 0.34);
+    --orb-2: rgba(244, 114, 182, 0.28);
+    --orb-3: rgba(56, 189, 248, 0.3);
+    --orb-4: rgba(167, 139, 250, 0.3);
+  }
+
+  .ambient-bg {
+    background:
+      radial-gradient(ellipse 90% 70% at 15% 10%, rgba(165, 180, 252, 0.42), transparent 60%),
+      radial-gradient(ellipse 80% 60% at 85% 90%, rgba(251, 207, 232, 0.4), transparent 60%),
+      var(--bg);
   }
 }

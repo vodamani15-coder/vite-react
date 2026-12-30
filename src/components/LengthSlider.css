@@ -289,6 +289,9 @@
   transform: translateX(-50%);
   border: none;
   background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: 0 0.2rem;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
@@ -298,17 +301,18 @@
   transition: color 0.18s var(--ease-out-quart), transform 0.18s var(--ease-out-quart);
 }
 
+.lg-scale-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
 .lg-scale-btn:first-child {
   transform: translateX(0);
 }
 
 .lg-scale-btn:last-child {
   transform: translateX(-100%);
-}
-
-.lg-scale-btn:hover {
-  color: var(--text);
-  border-color: transparent;
 }
 
 .lg-scale-btn.near {

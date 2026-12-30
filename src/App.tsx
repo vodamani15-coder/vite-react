@@ -202,6 +202,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="ambient-bg" aria-hidden="true" />
+      <div className="ambient-dots" aria-hidden="true" />
 
       <div className="app-shell">
         <nav className="top-nav" aria-label="Tool switcher">
@@ -234,7 +235,9 @@ function App() {
                 transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
               >
                 <h1>
-                  <img src="/favicon.svg" alt="" className="logo" />{' '}
+                  <span className="logo-glass">
+                    <img src="/favicon.svg" alt="" className="logo" />
+                  </span>
                   {view === 'password' ? 'Password Generator' : 'PDF Tools'}
                 </h1>
                 <p className="subtitle">
@@ -501,7 +504,9 @@ function App() {
                 </AnimatePresence>
 
                 <footer className="footer">
-                  Uses <code>crypto.getRandomValues</code> with unbiased rejection sampling.
+                  <span className="footer-glass">
+                    Uses <code>crypto.getRandomValues</code> with unbiased rejection sampling.
+                  </span>
                 </footer>
               </motion.div>
             )}

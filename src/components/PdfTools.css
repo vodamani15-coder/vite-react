@@ -5,31 +5,41 @@
 .pdf-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.4rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.3rem;
+  gap: 0.35rem;
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(20px) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 0.32rem;
   margin-bottom: 1rem;
+  box-shadow: var(--glass-shadow-sm);
 }
 
 .pdf-tab {
   position: relative;
   border: none;
   background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: 0.55rem 0.5rem;
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: 11px;
   isolation: isolate;
 }
 
 .pdf-tab-pill {
   position: absolute;
   inset: 0;
-  border-radius: 8px;
-  background: var(--primary);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(129, 140, 248, 0.92), rgba(79, 70, 229, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow:
+    0 4px 12px rgba(79, 70, 229, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52);
   z-index: 0;
 }
 
@@ -94,6 +104,9 @@
   right: 0.35rem;
   border: none;
   background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: var(--muted);
   width: 2rem;
   height: 2rem;
@@ -102,7 +115,8 @@
   place-items: center;
 }
 
-.pw-toggle:hover {
+.pw-toggle:hover:not(:disabled) {
+  background: transparent;
   color: var(--text);
   border-color: transparent;
 }
@@ -121,11 +135,12 @@
   align-items: flex-start;
   text-align: left;
   padding: 0.65rem 0.7rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--glass-bg-inset);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
   isolation: isolate;
   overflow: hidden;
+  box-shadow: none;
 }
 
 .level-pill {
@@ -176,9 +191,9 @@
   text-align: center;
   gap: 0.35rem;
   padding: 1.35rem 1rem;
-  border: 1.5px dashed var(--border);
-  border-radius: 12px;
-  background: var(--surface-2);
+  border: 1.5px dashed var(--glass-border-strong);
+  border-radius: 16px;
+  background: var(--glass-bg-inset);
   color: var(--muted);
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s, color 0.2s;
@@ -242,11 +257,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--glass-bg-inset);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
   padding: 0.65rem 0.75rem;
   overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transition: box-shadow 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
 }
 
@@ -293,6 +309,9 @@
 .drag-handle {
   border: none;
   background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: var(--muted);
   padding: 0.25rem;
   margin-left: -0.25rem;
@@ -304,6 +323,7 @@
 }
 
 .drag-handle:hover:not(:disabled) {
+  background: transparent;
   color: var(--text);
   border-color: transparent;
 }
