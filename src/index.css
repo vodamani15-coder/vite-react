@@ -12,9 +12,18 @@
   --muted: #9aa3b5;
   --primary: #6366f1;
   --primary-hover: #4f46e5;
+  --success: #10b981;
   --danger: #f87171;
   --accent-number: #60a5fa;
   --accent-symbol: #f472b6;
+  --grid-dot: rgba(148, 163, 184, 0.14);
+  --orb-1: rgba(99, 102, 241, 0.18);
+  --orb-2: rgba(236, 72, 153, 0.12);
+
+  /* Calibrated Bézier easing tokens */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 
   color: var(--text);
   background-color: var(--bg);
@@ -29,6 +38,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 code {
@@ -45,7 +55,11 @@ button {
   color: inherit;
   background-color: var(--surface);
   cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s var(--ease-out-quart),
+    background-color 0.2s var(--ease-out-quart),
+    color 0.2s var(--ease-out-quart),
+    box-shadow 0.2s var(--ease-out-quart);
 }
 
 button:hover {
@@ -57,6 +71,70 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Subtle ambient background (React Bits-inspired dot grid + soft drifting glow) */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.ambient-bg::before,
+.ambient-bg::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.ambient-bg::before {
+  width: 42rem;
+  height: 42rem;
+  top: -18rem;
+  left: -10rem;
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 70%);
+  animation: orb-drift-a 22s var(--ease-in-out-smooth) infinite alternate;
+}
+
+.ambient-bg::after {
+  width: 36rem;
+  height: 36rem;
+  bottom: -16rem;
+  right: -8rem;
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
+  animation: orb-drift-b 26s var(--ease-in-out-smooth) infinite alternate;
+}
+
+@keyframes orb-drift-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6rem, 4rem, 0) scale(1.08);
+  }
+}
+
+@keyframes orb-drift-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-5rem, -3.5rem, 0) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-bg::before,
+  .ambient-bg::after {
+    animation: none;
+  }
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #f4f5fb;
@@ -65,8 +143,12 @@ button:focus-visible {
     --border: #dfe2ec;
     --text: #1d2333;
     --muted: #5d6579;
+    --success: #059669;
     --danger: #dc2626;
     --accent-number: #2563eb;
     --accent-symbol: #db2777;
+    --grid-dot: rgba(99, 102, 241, 0.12);
+    --orb-1: rgba(99, 102, 241, 0.14);
+    --orb-2: rgba(219, 39, 119, 0.09);
   }
 }

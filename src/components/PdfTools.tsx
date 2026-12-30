@@ -1,4 +1,30 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import {
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import NumberFlow from '@number-flow/react'
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import {
   COMPRESSION_PRESETS,
   combinePdfs,
@@ -12,6 +38,12 @@ import {
   suffixFilename,
   type CompressionLevel,
 } from '../lib/pdf'
+import {
+  EASE_OUT_EXPO,
+  NUMBER_FLOW_TIMING,
+  SPRING_PILL,
+  SPRING_SNAPPY,
+} from '../lib/motion'
 import './PdfTools.css'
 
 type PdfTab = 'unlock' | 'compress' | 'combine'
@@ -68,6 +100,211 @@ function EyeToggleIcon({ off }: { off: boolean }) {
   )
 }
 
+function GripIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <circle cx="5.5" cy="3.5" r="1.3" />
+      <circle cx="10.5" cy="3.5" r="1.3" />
+      <circle cx="5.5" cy="8" r="1.3" />
+      <circle cx="10.5" cy="8" r="1.3" />
+      <circle cx="5.5" cy="12.5" r="1.3" />
+      <circle cx="10.5" cy="12.5" r="1.3" />
+    </svg>
+  )
+}
+
+interface PdfItemRowProps {
+  item: PdfItem
+  index: number
+  total: number
+  activeTab: PdfTab
+  isBusy: boolean
+  showRowPw: boolean
+  onToggleRowPw: () => void
+  onChangePassword: (value: string) => void
+  onMove: (delta: -1 | 1) => void
+  onRemove: () => void
+}
+
+function PdfItemRowContent({
+  item,
+  index,
+  total,
+  activeTab,
+  isBusy,
+  showRowPw,
+  onToggleRowPw,
+  onChangePassword,
+  onMove,
+  onRemove,
+  dragHandleProps,
+}: PdfItemRowProps & {
+  dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>
+}) {
+  return (
+    <>
+      {item.status === 'processing' && <span className="pdf-progress-sheen" aria-hidden="true" />}
+      <div className="pdf-item-main">
+        {activeTab === 'combine' && dragHandleProps && (
+          <button
+            type="button"
+            className="drag-handle"
+            aria-label={`Drag to reorder ${item.name}`}
+            title="Drag to reorder"
+            disabled={isBusy}
+            {...dragHandleProps}
+          >
+            <GripIcon />
+          </button>
+        )}
+
+        <div className="pdf-item-info">
+          <span className="pdf-item-name" title={item.name}>
+            {item.name}
+          </span>
+          <span className="pdf-item-meta">
+            {formatBytes(item.size)}
+            {item.pageCount !== undefined
+              ? ` · ${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'}`
+              : ''}
+            {item.encrypted
+              ? ` · Locked${item.algorithm ? ` (${item.algorithm})` : ''}`
+              : item.status === 'ready' && activeTab === 'unlock'
+                ? ' · Not encrypted'
+                : ''}
+          </span>
+        </div>
+
+        <div className="pdf-item-actions">
+          {activeTab === 'combine' && (
+            <>
+              <button
+                type="button"
+                className="pdf-mini-btn"
+                aria-label={`Move ${item.name} up`}
+                title="Move up"
+                disabled={isBusy || index === 0}
+                onClick={() => onMove(-1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="pdf-mini-btn"
+                aria-label={`Move ${item.name} down`}
+                title="Move down"
+                disabled={isBusy || index === total - 1}
+                onClick={() => onMove(1)}
+              >
+                ↓
+              </button>
+            </>
+          )}
+
+          {item.status === 'done' && item.resultBytes && item.resultName && (
+            <button
+              type="button"
+              className="small pdf-download-btn"
+              onClick={() => downloadBytes(item.resultBytes!, item.resultName!)}
+            >
+              Download
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="pdf-mini-btn pdf-remove-btn"
+            aria-label={`Remove ${item.name}`}
+            title="Remove"
+            disabled={isBusy}
+            onClick={onRemove}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'unlock' && item.encrypted && (
+        <div className="pw-input-wrap pdf-row-pw">
+          <input
+            type={showRowPw ? 'text' : 'password'}
+            value={item.password}
+            placeholder="Override password (optional)"
+            autoComplete="off"
+            disabled={isBusy}
+            onChange={(e) => onChangePassword(e.target.value)}
+          />
+          <button
+            type="button"
+            className="pw-toggle"
+            onClick={onToggleRowPw}
+            aria-label={showRowPw ? 'Hide password' : 'Show password'}
+          >
+            <EyeToggleIcon off={showRowPw} />
+          </button>
+        </div>
+      )}
+
+      {item.status === 'loading' && <span className="pdf-status">Reading file…</span>}
+      {item.status === 'processing' && item.progress && (
+        <span className="pdf-status">{item.progress}</span>
+      )}
+      {item.status === 'error' && item.error && (
+        <span className="pdf-status pdf-error">{item.error}</span>
+      )}
+      {item.status === 'done' && item.resultBytes && activeTab === 'unlock' && (
+        <span className="pdf-status pdf-success">
+          Unlocked · {formatBytes(item.resultBytes.length)}
+        </span>
+      )}
+      {item.status === 'done' && item.resultBytes && activeTab === 'compress' && (
+        <span
+          className={`pdf-status ${
+            item.resultBytes.length < item.size ? 'pdf-success' : 'pdf-warn'
+          }`}
+        >
+          {formatBytes(item.size)} → {formatBytes(item.resultBytes.length)} (
+          {compressionSavingsLabel(item.size, item.resultBytes.length)})
+          {item.resultBytes.length >= item.size ? ' · Output was larger than original' : ''}
+        </span>
+      )}
+      {activeTab === 'combine' && item.encrypted && (
+        <span className="pdf-status pdf-error">
+          Password-protected — unlock this file first in Remove Password.
+        </span>
+      )}
+    </>
+  )
+}
+
+function SortablePdfItem(props: PdfItemRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.item.id,
+    disabled: props.isBusy,
+  })
+
+  const style: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition ?? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+    zIndex: isDragging ? 20 : undefined,
+  }
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={`pdf-item${isDragging ? ' dragging' : ''}${
+        props.item.status === 'processing' ? ' processing' : ''
+      }`}
+    >
+      <PdfItemRowContent
+        {...props}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </li>
+  )
+}
+
 export default function PdfTools() {
   const [activeTab, setActiveTab] = useState<PdfTab>('unlock')
   const [itemsByTab, setItemsByTab] = useState<Record<PdfTab, PdfItem[]>>({
@@ -91,6 +328,11 @@ export default function PdfTools() {
   const [dragging, setDragging] = useState(false)
   const [notice, setNotice] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
 
   const items = itemsByTab[activeTab]
   const isBusy = busyTab !== null
@@ -216,9 +458,20 @@ export default function PdfTools() {
     const next = index + delta
     updateTabItems('combine', (list) => {
       if (next < 0 || next >= list.length) return list
-      const copy = [...list]
-      ;[copy[index], copy[next]] = [copy[next], copy[index]]
-      return copy
+      return arrayMove(list, index, next)
+    })
+    setCombineResult(null)
+    setCombineError('')
+  }
+
+  const handleCombineDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    updateTabItems('combine', (list) => {
+      const oldIndex = list.findIndex((item) => item.id === active.id)
+      const newIndex = list.findIndex((item) => item.id === over.id)
+      if (oldIndex === -1 || newIndex === -1) return list
+      return arrayMove(list, oldIndex, newIndex)
     })
     setCombineResult(null)
     setCombineError('')
@@ -345,131 +598,167 @@ export default function PdfTools() {
     (sum, item) => sum + (item.pageCount ?? 0),
     0,
   )
-  const validCombineCount = itemsByTab.combine.filter((i) => i.bytes.length > 0 && !i.encrypted).length
+  const validCombineCount = itemsByTab.combine.filter(
+    (i) => i.bytes.length > 0 && !i.encrypted,
+  ).length
   const hasLoading = items.some((i) => i.status === 'loading')
 
   return (
     <section className="pdf-tools" aria-label="PDF Tools">
       <div className="pdf-tabs" role="tablist" aria-label="PDF operations">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`pdf-tab${activeTab === tab.id ? ' active' : ''}`}
-            disabled={isBusy && activeTab !== tab.id}
-            onClick={() => {
-              setActiveTab(tab.id)
-              setNotice('')
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`pdf-tab${isActive ? ' active' : ''}`}
+              disabled={isBusy && !isActive}
+              onClick={() => {
+                setActiveTab(tab.id)
+                setNotice('')
+              }}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="pdf-active-tab"
+                  className="pdf-tab-pill"
+                  transition={SPRING_PILL}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="pdf-tab-label">{tab.label}</span>
+            </button>
+          )
+        })}
       </div>
 
       <div className="card">
-        {activeTab === 'unlock' && (
-          <div className="pdf-panel-intro">
-            <h2>Remove PDF Password</h2>
-            <p className="pdf-hint">
-              Decrypt one or more password-protected PDFs locally. Preserves text, vectors, and
-              formatting.
-            </p>
-            <label className="text-field pdf-shared-pw">
-              <span>Shared password (applies to all PDFs unless overridden below)</span>
-              <div className="pw-input-wrap">
-                <input
-                  type={showSharedPassword ? 'text' : 'password'}
-                  value={sharedPassword}
-                  placeholder="Enter PDF password"
-                  autoComplete="off"
-                  onChange={(e) => setSharedPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="pw-toggle"
-                  onClick={() => setShowSharedPassword((v) => !v)}
-                  aria-label={showSharedPassword ? 'Hide password' : 'Show password'}
-                >
-                  <EyeToggleIcon off={showSharedPassword} />
-                </button>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+          >
+            {activeTab === 'unlock' && (
+              <div className="pdf-panel-intro">
+                <h2>Remove PDF Password</h2>
+                <p className="pdf-hint">
+                  Decrypt one or more password-protected PDFs locally. Preserves text, vectors, and
+                  formatting.
+                </p>
+                <label className="text-field pdf-shared-pw">
+                  <span>Shared password (applies to all PDFs unless overridden below)</span>
+                  <div className="pw-input-wrap">
+                    <input
+                      type={showSharedPassword ? 'text' : 'password'}
+                      value={sharedPassword}
+                      placeholder="Enter PDF password"
+                      autoComplete="off"
+                      onChange={(e) => setSharedPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="pw-toggle"
+                      onClick={() => setShowSharedPassword((v) => !v)}
+                      aria-label={showSharedPassword ? 'Hide password' : 'Show password'}
+                    >
+                      <EyeToggleIcon off={showSharedPassword} />
+                    </button>
+                  </div>
+                </label>
               </div>
-            </label>
-          </div>
-        )}
+            )}
 
-        {activeTab === 'compress' && (
-          <div className="pdf-panel-intro">
-            <h2>Compress PDF</h2>
-            <p className="pdf-hint">
-              Reduce file size for one or more PDFs by re-rendering pages at your chosen quality
-              level.
-            </p>
-            <div className="compression-levels" role="radiogroup" aria-label="Compression level">
-              {COMPRESSION_LEVELS.map((level) => {
-                const preset = COMPRESSION_PRESETS[level]
-                const selected = compressionLevel === level
-                return (
-                  <button
-                    key={level}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`level-btn${selected ? ' selected' : ''}`}
-                    disabled={isBusy}
-                    onClick={() => {
-                      setCompressionLevel(level)
-                      updateTabItems('compress', (list) =>
-                        list.map((item) =>
-                          item.status === 'done'
-                            ? {
-                                ...item,
-                                status: 'ready',
-                                resultBytes: undefined,
-                                resultName: undefined,
-                                resultPageCount: undefined,
-                              }
-                            : item,
-                        ),
-                      )
-                    }}
-                  >
-                    <strong>{preset.label}</strong>
-                    <span>{preset.description}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+            {activeTab === 'compress' && (
+              <div className="pdf-panel-intro">
+                <h2>Compress PDF</h2>
+                <p className="pdf-hint">
+                  Reduce file size for one or more PDFs by re-rendering pages at your chosen quality
+                  level.
+                </p>
+                <div className="compression-levels" role="radiogroup" aria-label="Compression level">
+                  {COMPRESSION_LEVELS.map((level) => {
+                    const preset = COMPRESSION_PRESETS[level]
+                    const selected = compressionLevel === level
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={`level-btn${selected ? ' selected' : ''}`}
+                        disabled={isBusy}
+                        onClick={() => {
+                          setCompressionLevel(level)
+                          updateTabItems('compress', (list) =>
+                            list.map((item) =>
+                              item.status === 'done'
+                                ? {
+                                    ...item,
+                                    status: 'ready',
+                                    resultBytes: undefined,
+                                    resultName: undefined,
+                                    resultPageCount: undefined,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }}
+                      >
+                        {selected && (
+                          <motion.span
+                            layoutId="pdf-level-pill"
+                            className="level-pill"
+                            transition={SPRING_PILL}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="level-content">
+                          <strong>{preset.label}</strong>
+                          <span>{preset.description}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
-        {activeTab === 'combine' && (
-          <div className="pdf-panel-intro">
-            <h2>Combine PDFs</h2>
-            <p className="pdf-hint">
-              Add multiple PDFs, arrange them in the order you want, and merge them into a single
-              file.
-            </p>
-            <label className="text-field pdf-shared-pw">
-              <span>Output filename</span>
-              <input
-                type="text"
-                value={combineName}
-                placeholder="combined.pdf"
-                spellCheck={false}
-                onChange={(e) => setCombineName(e.target.value)}
-              />
-            </label>
-          </div>
-        )}
+            {activeTab === 'combine' && (
+              <div className="pdf-panel-intro">
+                <h2>Combine PDFs</h2>
+                <p className="pdf-hint">
+                  Add multiple PDFs, drag to arrange them in the order you want, and merge them into
+                  a single file.
+                </p>
+                <label className="text-field pdf-shared-pw">
+                  <span>Output filename</span>
+                  <input
+                    type="text"
+                    value={combineName}
+                    placeholder="combined.pdf"
+                    spellCheck={false}
+                    onChange={(e) => setCombineName(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
 
-        <div
+        <motion.div
           className={`dropzone${dragging ? ' dragging' : ''}${isBusy ? ' disabled' : ''}`}
           role="button"
           tabIndex={0}
           aria-label="Add PDF files"
+          whileHover={isBusy ? undefined : { scale: 1.006 }}
+          whileTap={isBusy ? undefined : { scale: 0.992 }}
+          transition={SPRING_SNAPPY}
           onClick={() => !isBusy && fileInputRef.current?.click()}
           onKeyDown={(e) => {
             if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
@@ -510,7 +799,7 @@ export default function PdfTools() {
           </svg>
           <strong>Click to add PDFs or drag &amp; drop here</strong>
           <span>Multiple PDF files supported · processed locally in your browser</span>
-        </div>
+        </motion.div>
 
         {notice && (
           <p className="pdf-notice" role="status">
@@ -518,166 +807,121 @@ export default function PdfTools() {
           </p>
         )}
 
-        {items.length > 0 && (
-          <div className="pdf-list-wrap">
-            <div className="pdf-list-header">
-              <span>
-                {items.length} {items.length === 1 ? 'file' : 'files'}
-                {activeTab === 'combine' && totalCombinePages > 0
-                  ? ` · ${totalCombinePages} total ${totalCombinePages === 1 ? 'page' : 'pages'}`
-                  : ''}
-              </span>
-              <button
-                type="button"
-                className="link-btn"
-                disabled={isBusy}
-                onClick={() => clearTab(activeTab)}
-              >
-                Clear all
-              </button>
-            </div>
+        <AnimatePresence initial={false}>
+          {items.length > 0 && (
+            <motion.div
+              className="pdf-list-wrap"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            >
+              <div className="pdf-list-header">
+                <span>
+                  <NumberFlow value={items.length} {...NUMBER_FLOW_TIMING} />{' '}
+                  {items.length === 1 ? 'file' : 'files'}
+                  {activeTab === 'combine' && totalCombinePages > 0 && (
+                    <>
+                      {' · '}
+                      <NumberFlow value={totalCombinePages} {...NUMBER_FLOW_TIMING} /> total{' '}
+                      {totalCombinePages === 1 ? 'page' : 'pages'}
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="link-btn"
+                  disabled={isBusy}
+                  onClick={() => clearTab(activeTab)}
+                >
+                  Clear all
+                </button>
+              </div>
 
-            <ul className="pdf-list">
-              {items.map((item, index) => (
-                <li key={item.id} className="pdf-item">
-                  <div className="pdf-item-main">
-                    <div className="pdf-item-info">
-                      <span className="pdf-item-name" title={item.name}>
-                        {item.name}
-                      </span>
-                      <span className="pdf-item-meta">
-                        {formatBytes(item.size)}
-                        {item.pageCount !== undefined
-                          ? ` · ${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'}`
-                          : ''}
-                        {item.encrypted
-                          ? ` · Locked${item.algorithm ? ` (${item.algorithm})` : ''}`
-                          : item.status === 'ready' && activeTab === 'unlock'
-                            ? ' · Not encrypted'
-                            : ''}
-                      </span>
-                    </div>
-
-                    <div className="pdf-item-actions">
-                      {activeTab === 'combine' && (
-                        <>
-                          <button
-                            type="button"
-                            className="pdf-mini-btn"
-                            aria-label={`Move ${item.name} up`}
-                            title="Move up"
-                            disabled={isBusy || index === 0}
-                            onClick={() => moveCombineItem(index, -1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="pdf-mini-btn"
-                            aria-label={`Move ${item.name} down`}
-                            title="Move down"
-                            disabled={isBusy || index === items.length - 1}
-                            onClick={() => moveCombineItem(index, 1)}
-                          >
-                            ↓
-                          </button>
-                        </>
-                      )}
-
-                      {item.status === 'done' && item.resultBytes && item.resultName && (
-                        <button
-                          type="button"
-                          className="small pdf-download-btn"
-                          onClick={() => downloadBytes(item.resultBytes!, item.resultName!)}
-                        >
-                          Download
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        className="pdf-mini-btn pdf-remove-btn"
-                        aria-label={`Remove ${item.name}`}
-                        title="Remove"
-                        disabled={isBusy}
-                        onClick={() => removeItem(activeTab, item.id)}
+              {activeTab === 'combine' ? (
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleCombineDragEnd}
+                >
+                  <SortableContext
+                    items={items.map((item) => item.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <ul className="pdf-list">
+                      {items.map((item, index) => (
+                        <SortablePdfItem
+                          key={item.id}
+                          item={item}
+                          index={index}
+                          total={items.length}
+                          activeTab={activeTab}
+                          isBusy={isBusy}
+                          showRowPw={Boolean(showRowPassword[item.id])}
+                          onToggleRowPw={() =>
+                            setShowRowPassword((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                          onChangePassword={(value) =>
+                            updateItem('unlock', item.id, { password: value })
+                          }
+                          onMove={(delta) => moveCombineItem(index, delta)}
+                          onRemove={() => removeItem(activeTab, item.id)}
+                        />
+                      ))}
+                    </ul>
+                  </SortableContext>
+                </DndContext>
+              ) : (
+                <ul className="pdf-list">
+                  <AnimatePresence initial={false}>
+                    {items.map((item, index) => (
+                      <motion.li
+                        key={item.id}
+                        layout
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, x: -12 }}
+                        transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                        className={`pdf-item${item.status === 'processing' ? ' processing' : ''}`}
                       >
-                        ×
-                      </button>
-                    </div>
-                  </div>
-
-                  {activeTab === 'unlock' && item.encrypted && (
-                    <div className="pw-input-wrap pdf-row-pw">
-                      <input
-                        type={showRowPassword[item.id] ? 'text' : 'password'}
-                        value={item.password}
-                        placeholder="Override password (optional)"
-                        autoComplete="off"
-                        disabled={isBusy}
-                        onChange={(e) =>
-                          updateItem('unlock', item.id, { password: e.target.value })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="pw-toggle"
-                        onClick={() =>
-                          setShowRowPassword((prev) => ({
-                            ...prev,
-                            [item.id]: !prev[item.id],
-                          }))
-                        }
-                        aria-label={showRowPassword[item.id] ? 'Hide password' : 'Show password'}
-                      >
-                        <EyeToggleIcon off={Boolean(showRowPassword[item.id])} />
-                      </button>
-                    </div>
-                  )}
-
-                  {item.status === 'loading' && (
-                    <span className="pdf-status">Reading file…</span>
-                  )}
-                  {item.status === 'processing' && item.progress && (
-                    <span className="pdf-status">{item.progress}</span>
-                  )}
-                  {item.status === 'error' && item.error && (
-                    <span className="pdf-status pdf-error">{item.error}</span>
-                  )}
-                  {item.status === 'done' && item.resultBytes && activeTab === 'unlock' && (
-                    <span className="pdf-status pdf-success">
-                      Unlocked · {formatBytes(item.resultBytes.length)}
-                    </span>
-                  )}
-                  {item.status === 'done' && item.resultBytes && activeTab === 'compress' && (
-                    <span
-                      className={`pdf-status ${
-                        item.resultBytes.length < item.size ? 'pdf-success' : 'pdf-warn'
-                      }`}
-                    >
-                      {formatBytes(item.size)} → {formatBytes(item.resultBytes.length)} (
-                      {compressionSavingsLabel(item.size, item.resultBytes.length)})
-                      {item.resultBytes.length >= item.size
-                        ? ' · Output was larger than original'
-                        : ''}
-                    </span>
-                  )}
-                  {activeTab === 'combine' && item.encrypted && (
-                    <span className="pdf-status pdf-error">
-                      Password-protected — unlock this file first in Remove Password.
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+                        <PdfItemRowContent
+                          item={item}
+                          index={index}
+                          total={items.length}
+                          activeTab={activeTab}
+                          isBusy={isBusy}
+                          showRowPw={Boolean(showRowPassword[item.id])}
+                          onToggleRowPw={() =>
+                            setShowRowPassword((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                          onChangePassword={(value) =>
+                            updateItem('unlock', item.id, { password: value })
+                          }
+                          onMove={(delta) => moveCombineItem(index, delta)}
+                          onRemove={() => removeItem(activeTab, item.id)}
+                        />
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {activeTab === 'unlock' && (
           <div className="pdf-footer-actions">
-            <button
+            <motion.button
               type="button"
               className="primary"
+              whileTap={{ scale: 0.985 }}
+              transition={SPRING_SNAPPY}
               disabled={isBusy || hasLoading || items.length === 0}
               onClick={() => void runUnlock()}
             >
@@ -686,24 +930,28 @@ export default function PdfTools() {
                 : items.length > 1
                   ? `Remove passwords (${items.length} PDFs)`
                   : 'Remove password'}
-            </button>
+            </motion.button>
             {doneItems.length > 1 && (
-              <button
+              <motion.button
                 type="button"
                 className="pdf-secondary-btn"
+                whileTap={{ scale: 0.985 }}
+                transition={SPRING_SNAPPY}
                 onClick={() => downloadAll(doneItems)}
               >
                 Download all ({doneItems.length})
-              </button>
+              </motion.button>
             )}
           </div>
         )}
 
         {activeTab === 'compress' && (
           <div className="pdf-footer-actions">
-            <button
+            <motion.button
               type="button"
               className="primary"
+              whileTap={{ scale: 0.985 }}
+              transition={SPRING_SNAPPY}
               disabled={isBusy || hasLoading || items.length === 0}
               onClick={() => void runCompress()}
             >
@@ -712,15 +960,17 @@ export default function PdfTools() {
                 : items.length > 1
                   ? `Compress ${items.length} PDFs (${COMPRESSION_PRESETS[compressionLevel].label})`
                   : `Compress PDF (${COMPRESSION_PRESETS[compressionLevel].label})`}
-            </button>
+            </motion.button>
             {doneItems.length > 1 && (
-              <button
+              <motion.button
                 type="button"
                 className="pdf-secondary-btn"
+                whileTap={{ scale: 0.985 }}
+                transition={SPRING_SNAPPY}
                 onClick={() => downloadAll(doneItems)}
               >
                 Download all ({doneItems.length})
-              </button>
+              </motion.button>
             )}
           </div>
         )}
@@ -728,9 +978,11 @@ export default function PdfTools() {
         {activeTab === 'combine' && (
           <div className="pdf-footer-actions">
             {combineError && <p className="pdf-error-box">{combineError}</p>}
-            <button
+            <motion.button
               type="button"
               className="primary"
+              whileTap={{ scale: 0.985 }}
+              transition={SPRING_SNAPPY}
               disabled={isBusy || hasLoading || validCombineCount < 2}
               onClick={() => void runCombine()}
             >
@@ -739,25 +991,34 @@ export default function PdfTools() {
                 : validCombineCount >= 2
                   ? `Combine ${validCombineCount} PDFs`
                   : 'Combine PDFs (add at least 2)'}
-            </button>
-            {combineResult && (
-              <div className="pdf-combine-result">
-                <div>
-                  <strong>{combineResult.name}</strong>
-                  <span>
-                    {combineResult.pageCount} {combineResult.pageCount === 1 ? 'page' : 'pages'} ·{' '}
-                    {formatBytes(combineResult.bytes.length)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="small pdf-download-btn"
-                  onClick={() => downloadBytes(combineResult.bytes, combineResult.name)}
+            </motion.button>
+            <AnimatePresence initial={false}>
+              {combineResult && (
+                <motion.div
+                  className="pdf-combine-result"
+                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                 >
-                  Download
-                </button>
-              </div>
-            )}
+                  <div>
+                    <strong>{combineResult.name}</strong>
+                    <span>
+                      <NumberFlow value={combineResult.pageCount} {...NUMBER_FLOW_TIMING} />{' '}
+                      {combineResult.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                      {formatBytes(combineResult.bytes.length)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="small pdf-download-btn"
+                    onClick={() => downloadBytes(combineResult.bytes, combineResult.name)}
+                  >
+                    Download
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </div>

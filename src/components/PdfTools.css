@@ -14,6 +14,7 @@
 }
 
 .pdf-tab {
+  position: relative;
   border: none;
   background: transparent;
   padding: 0.55rem 0.5rem;
@@ -21,15 +22,28 @@
   font-weight: 600;
   color: var(--muted);
   border-radius: 8px;
+  isolation: isolate;
 }
 
-.pdf-tab:hover:not(:disabled) {
+.pdf-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  z-index: 0;
+}
+
+.pdf-tab-label {
+  position: relative;
+  z-index: 1;
+}
+
+.pdf-tab:hover:not(:disabled):not(.active) {
   color: var(--text);
   background: var(--surface-2);
 }
 
 .pdf-tab.active {
-  background: var(--primary);
   color: #fff;
 }
 
@@ -101,15 +115,34 @@
 }
 
 .level-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 0.2rem;
   padding: 0.65rem 0.7rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.level-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid var(--primary);
+  z-index: 0;
+}
+
+.level-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 
 .level-btn strong {
@@ -123,8 +156,7 @@
 }
 
 .level-btn.selected {
-  border-color: var(--primary);
-  background: rgba(99, 102, 241, 0.14);
+  border-color: transparent;
 }
 
 .level-btn.selected strong {
@@ -206,6 +238,7 @@
 }
 
 .pdf-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -213,9 +246,80 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.65rem 0.75rem;
+  overflow: hidden;
+  transition: box-shadow 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+
+.pdf-item.dragging {
+  border-color: var(--primary);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+  cursor: grabbing;
+}
+
+.pdf-item.processing {
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+.pdf-progress-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(99, 102, 241, 0.14) 50%,
+    transparent 80%
+  );
+  animation: pdf-sheen 1.25s var(--ease-in-out-smooth) infinite;
+}
+
+@keyframes pdf-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-progress-sheen {
+    animation: none;
+    display: none;
+  }
+}
+
+.drag-handle {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.25rem;
+  margin-left: -0.25rem;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.drag-handle:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+}
+
+.drag-handle:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.drag-handle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .pdf-item-main {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;

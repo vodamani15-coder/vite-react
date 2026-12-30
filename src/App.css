@@ -1,3 +1,8 @@
+.app-shell {
+  position: relative;
+  z-index: 1;
+}
+
 .top-nav {
   display: flex;
   justify-content: flex-end;
@@ -14,7 +19,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }
 
 .nav-tool-btn:hover {
@@ -229,7 +234,8 @@
   height: 8px;
   border-radius: 4px;
   background: var(--border);
-  transition: background-color 0.2s;
+  transform-origin: center;
+  transition: background-color 0.28s var(--ease-out-quart);
 }
 
 .strength-meta {
@@ -260,6 +266,7 @@
 .primary {
   width: 100%;
   background: var(--primary);
+  border-color: transparent;
   color: #fff;
   font-size: 1.05rem;
   padding: 0.8em;
@@ -268,6 +275,27 @@
 .primary:hover:not(:disabled) {
   background: var(--primary-hover);
   border-color: transparent;
+}
+
+.primary.copied {
+  background: var(--success);
+}
+
+.primary.copied:hover:not(:disabled) {
+  background: var(--success);
+}
+
+.copy-btn {
+  min-height: 3.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.copy-btn-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .primary:disabled {
@@ -281,6 +309,25 @@
   align-items: center;
   font-weight: 600;
   margin-bottom: 0.5rem;
+}
+
+.length-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.length-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  background: rgba(99, 102, 241, 0.14);
+  color: var(--primary);
 }
 
 .length-input {
@@ -308,22 +355,63 @@ input[type='range'] {
   padding: 0;
 }
 
-.checkbox {
+/* Bouncy toggle switches (Animate UI-inspired) */
+.switch-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   cursor: pointer;
+  user-select: none;
+  position: relative;
 }
 
-.checkbox input {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--primary);
-  margin: 0;
-}
-
-.checkbox:has(input:disabled) {
+.switch-row.disabled {
   cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.switch-track {
+  width: 2.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: var(--border);
+  padding: 2px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  transition: background-color 0.22s var(--ease-out-quart);
+}
+
+.switch-track.checked {
+  background: var(--primary);
+  justify-content: flex-end;
+}
+
+.switch-thumb {
+  width: calc(1.35rem - 4px);
+  height: calc(1.35rem - 4px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.switch-input:focus-visible + .switch-track {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.switch-label {
+  line-height: 1.35;
 }
 
 .text-field {

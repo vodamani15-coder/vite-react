@@ -11,7 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@localonlytools/pdf-decrypt": "^1.0.1",
+    "@number-flow/react": "^0.6.2",
+    "motion": "^15.0.3",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
