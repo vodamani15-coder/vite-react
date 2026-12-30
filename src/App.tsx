@@ -21,6 +21,7 @@ import {
   SPRING_SWITCH,
 } from './lib/motion'
 import { copyToClipboard } from './lib/clipboard'
+import { LengthSlider } from './components/LengthSlider'
 import './App.css'
 
 const PdfTools = lazy(() => import('./components/PdfTools'))
@@ -411,13 +412,13 @@ function App() {
                       aria-label="Password length"
                     />
                   </div>
-                  <input
+                  <LengthSlider
                     id="length-range"
-                    type="range"
                     min={MIN_LENGTH}
                     max={MAX_LENGTH}
                     value={options.length}
-                    onChange={(e) => setLength(e.target.valueAsNumber)}
+                    strengthLevel={strength.level}
+                    onChange={setLength}
                   />
 
                   <fieldset className="options">

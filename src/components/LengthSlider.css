@@ -1,0 +1,374 @@
+.lg-slider {
+  position: relative;
+  margin: 0.25rem 0 1rem;
+  user-select: none;
+  --thumb-w: 42px;
+  --thumb-h: 26px;
+  --level: var(--primary);
+}
+
+.lg-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.lg-slider-stage {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+/* Recessed precision track (affectUI-inspired) */
+.lg-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+}
+
+.lg-track-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--level) 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--level) 55%, transparent);
+  transition: background 0.3s var(--ease-out-quart);
+  overflow: hidden;
+}
+
+.lg-track-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: lg-track-glide 3.4s var(--ease-in-out-smooth) infinite;
+}
+
+.lg-slider.is-dragging .lg-track-sheen {
+  animation-duration: 1.4s;
+}
+
+@keyframes lg-track-glide {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+.lg-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lg-tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 5px;
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.2s var(--ease-out-quart);
+}
+
+.lg-tick.passed {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Rail inset by half thumb width so capsule never overflows edges */
+.lg-thumb-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--thumb-w) / 2);
+  right: calc(var(--thumb-w) / 2);
+  pointer-events: none;
+}
+
+.lg-thumb-anchor {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Ambient strength glow behind the lens */
+.lg-thumb-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--level) 75%, transparent) 0%,
+    transparent 70%
+  );
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* Liquid Glass lens capsule */
+.lg-thumb {
+  position: relative;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.1) 48%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.32),
+    0 1px 2px rgba(0, 0, 0, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.18),
+    inset 0 0 10px color-mix(in srgb, var(--level) 28%, rgba(255, 255, 255, 0.18));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition:
+    background 0.2s var(--ease-out-quart),
+    border-color 0.2s var(--ease-out-quart),
+    box-shadow 0.2s var(--ease-out-quart);
+}
+
+.lg-slider.is-dragging .lg-thumb {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.38),
+    0 0 0 3px color-mix(in srgb, var(--level) 28%, transparent),
+    inset 0 2px 2px rgba(255, 255, 255, 0.88),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.22),
+    inset 0 0 14px color-mix(in srgb, var(--level) 36%, rgba(255, 255, 255, 0.2));
+}
+
+.lg-thumb.is-focused {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* Chromatic inner lens rim (refractive edge sheen) */
+.lg-thumb-rim {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    125deg,
+    rgba(147, 197, 253, 0.38) 0%,
+    transparent 35%,
+    transparent 65%,
+    rgba(244, 114, 182, 0.28) 100%
+  );
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Curved top specular highlight */
+.lg-thumb-spec {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  pointer-events: none;
+}
+
+/* Precision micro-grip lines inside glass lens */
+.lg-thumb-grip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.lg-thumb-grip i {
+  display: block;
+  width: 2px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+/* Floating liquid glass value bubble */
+.lg-bubble-anchor {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lg-bubble {
+  padding: 0.16rem 0.5rem;
+  min-width: 1.9rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: rgba(24, 27, 36, 0.62);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+}
+
+/* Transparent native range input captures all input & a11y */
+.lg-native-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  z-index: 2;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.lg-native-input:active {
+  cursor: grabbing;
+}
+
+/* Clickable precision scale markers (affectUI-style) */
+.lg-scale-labels {
+  position: relative;
+  height: 1.25rem;
+  margin-top: 0.2rem;
+}
+
+.lg-scale-btn {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  border: none;
+  background: transparent;
+  padding: 0 0.2rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border-radius: 4px;
+  line-height: 1.25rem;
+  transition: color 0.18s var(--ease-out-quart), transform 0.18s var(--ease-out-quart);
+}
+
+.lg-scale-btn:first-child {
+  transform: translateX(0);
+}
+
+.lg-scale-btn:last-child {
+  transform: translateX(-100%);
+}
+
+.lg-scale-btn:hover {
+  color: var(--text);
+  border-color: transparent;
+}
+
+.lg-scale-btn.near {
+  color: var(--text);
+}
+
+.lg-scale-btn.exact {
+  color: var(--level);
+  font-weight: 600;
+}
+
+/* Light theme tuning */
+@media (prefers-color-scheme: light) {
+  .lg-track {
+    box-shadow:
+      inset 0 1px 3px rgba(15, 23, 42, 0.12),
+      0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .lg-tick {
+    background: rgba(15, 23, 42, 0.16);
+  }
+
+  .lg-tick.passed {
+    background: rgba(255, 255, 255, 0.75);
+  }
+
+  .lg-thumb {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.36) 50%,
+      rgba(255, 255, 255, 0.56) 100%
+    );
+    border-color: rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 6px 18px rgba(15, 23, 42, 0.18),
+      0 1px 3px rgba(15, 23, 42, 0.12),
+      inset 0 1.5px 1px rgba(255, 255, 255, 1),
+      inset 0 -2px 4px rgba(15, 23, 42, 0.08),
+      inset 0 0 10px color-mix(in srgb, var(--level) 22%, rgba(255, 255, 255, 0.4));
+  }
+
+  .lg-thumb-grip i {
+    background: rgba(15, 23, 42, 0.42);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .lg-bubble {
+    background: rgba(255, 255, 255, 0.78);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 6px 18px rgba(15, 23, 42, 0.14),
+      inset 0 1px 0 #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-track-sheen {
+    animation: none;
+    display: none;
+  }
+}
