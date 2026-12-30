@@ -233,14 +233,44 @@ export async function compressPdf(
   }
 }
 
+const activeDownloadUrls = new Set<string>()
+const urlRevokeTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/** Overwrites an in-memory byte buffer with zeros before releasing references. */
+export function zeroBytes(bytes?: Uint8Array): void {
+  if (!bytes || bytes.length === 0) return
+  bytes.fill(0)
+}
+
+/** Immediately revokes any active object URLs created for PDF downloads. */
+export function revokeAllDownloadUrls(): number {
+  let count = 0
+  for (const timer of urlRevokeTimers.values()) {
+    clearTimeout(timer)
+  }
+  urlRevokeTimers.clear()
+  for (const url of activeDownloadUrls) {
+    URL.revokeObjectURL(url)
+    count++
+  }
+  activeDownloadUrls.clear()
+  return count
+}
+
 export function downloadBytes(bytes: Uint8Array, filename: string): void {
   const blob = new Blob([bytes.slice()], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
+  activeDownloadUrls.add(url)
   const link = document.createElement('a')
   link.href = url
   link.download = filename
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const timer = setTimeout(() => {
+    URL.revokeObjectURL(url)
+    activeDownloadUrls.delete(url)
+    urlRevokeTimers.delete(url)
+  }, 1500)
+  urlRevokeTimers.set(url, timer)
 }

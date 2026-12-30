@@ -34,8 +34,10 @@ import {
   formatBytes,
   inspectPdf,
   removePdfPassword,
+  revokeAllDownloadUrls,
   sanitizePdfFilename,
   suffixFilename,
+  zeroBytes,
   type CompressionLevel,
 } from '../lib/pdf'
 import {
@@ -327,6 +329,7 @@ export default function PdfTools() {
   const [busyTab, setBusyTab] = useState<PdfTab | null>(null)
   const [dragging, setDragging] = useState(false)
   const [notice, setNotice] = useState('')
+  const [purgedMessage, setPurgedMessage] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const sensors = useSensors(
@@ -358,6 +361,7 @@ export default function PdfTools() {
     } else {
       setNotice('')
     }
+    setPurgedMessage('')
 
     if (tab === 'combine') {
       setCombineResult(null)
@@ -437,21 +441,75 @@ export default function PdfTools() {
   }
 
   const removeItem = (tab: PdfTab, id: string) => {
-    updateTabItems(tab, (list) => list.filter((item) => item.id !== id))
+    updateTabItems(tab, (list) => {
+      const target = list.find((item) => item.id === id)
+      if (target) {
+        zeroBytes(target.bytes)
+        zeroBytes(target.resultBytes)
+      }
+      return list.filter((item) => item.id !== id)
+    })
     if (tab === 'combine') {
+      zeroBytes(combineResult?.bytes)
       setCombineResult(null)
       setCombineError('')
     }
   }
 
   const clearTab = (tab: PdfTab) => {
-    updateTabItems(tab, () => [])
+    updateTabItems(tab, (list) => {
+      for (const item of list) {
+        zeroBytes(item.bytes)
+        zeroBytes(item.resultBytes)
+      }
+      return []
+    })
     setNotice('')
     if (tab === 'combine') {
+      zeroBytes(combineResult?.bytes)
       setCombineResult(null)
       setCombineError('')
       setCombineProgress('')
     }
+  }
+
+  const purgeAllData = () => {
+    if (isBusy) return
+    let sourceCount = 0
+    let generatedCount = 0
+    for (const tab of ['unlock', 'compress', 'combine'] as PdfTab[]) {
+      for (const item of itemsByTab[tab]) {
+        if (item.bytes.length > 0) sourceCount++
+        if (item.resultBytes && item.resultBytes.length > 0) generatedCount++
+        zeroBytes(item.bytes)
+        zeroBytes(item.resultBytes)
+      }
+    }
+    if (combineResult) {
+      generatedCount++
+      zeroBytes(combineResult.bytes)
+    }
+    revokeAllDownloadUrls()
+    setItemsByTab({ unlock: [], compress: [], combine: [] })
+    setSharedPassword('')
+    setShowSharedPassword(false)
+    setShowRowPassword({})
+    setCombineName('combined.pdf')
+    setCombineResult(null)
+    setCombineError('')
+    setCombineProgress('')
+    setNotice('')
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+    const deletedTotal = sourceCount + generatedCount
+    setPurgedMessage(
+      deletedTotal > 0
+        ? `Purged ${sourceCount} source and ${generatedCount} generated ${
+            generatedCount === 1 ? 'file' : 'files'
+          } plus entered passwords from memory. Nothing is stored on any server.`
+        : 'All local PDF data and passwords cleared. Nothing is stored on any server.',
+    )
   }
 
   const moveCombineItem = (index: number, delta: -1 | 1) => {
@@ -602,9 +660,70 @@ export default function PdfTools() {
     (i) => i.bytes.length > 0 && !i.encrypted,
   ).length
   const hasLoading = items.some((i) => i.status === 'loading')
+  const totalQueuedFiles =
+    itemsByTab.unlock.length + itemsByTab.compress.length + itemsByTab.combine.length
+  const totalGeneratedFiles =
+    itemsByTab.unlock.filter((i) => Boolean(i.resultBytes)).length +
+    itemsByTab.compress.filter((i) => Boolean(i.resultBytes)).length +
+    (combineResult ? 1 : 0)
+  const hasAnyData =
+    totalQueuedFiles > 0 || totalGeneratedFiles > 0 || sharedPassword.length > 0
 
   return (
     <section className="pdf-tools" aria-label="PDF Tools">
+      <div className="pdf-privacy-bar">
+        <span className="pdf-privacy-text">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          {hasAnyData ? (
+            <span>
+              In browser memory only · {totalQueuedFiles} source
+              {totalGeneratedFiles > 0 ? `, ${totalGeneratedFiles} generated` : ''} · no server
+              storage
+            </span>
+          ) : (
+            <span>Processed locally in browser · no files stored on any server</span>
+          )}
+        </span>
+        <motion.button
+          type="button"
+          className="pdf-purge-btn"
+          whileTap={{ scale: 0.95 }}
+          transition={SPRING_SNAPPY}
+          disabled={isBusy || !hasAnyData}
+          onClick={purgeAllData}
+          title="Securely zero and delete all source PDFs, generated files, and passwords from memory"
+        >
+          Purge all
+        </motion.button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {purgedMessage && (
+          <motion.p
+            className="pdf-purged-banner"
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+          >
+            {purgedMessage}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
       <div className="pdf-tabs" role="tablist" aria-label="PDF operations">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id

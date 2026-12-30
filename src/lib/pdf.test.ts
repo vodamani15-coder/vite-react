@@ -10,6 +10,7 @@ import {
   sanitizePdfFilename,
   stripPdfExt,
   suffixFilename,
+  zeroBytes,
 } from './pdf'
 
 async function makePdf(pageSizes: [number, number][]): Promise<Uint8Array> {
@@ -97,5 +98,13 @@ describe('pdf operations', () => {
   it('rejects removing password on an unencrypted PDF', async () => {
     const a = await makePdf([[200, 300]])
     await expect(removePdfPassword(a, 'secret')).rejects.toThrow(/not password-protected/i)
+  })
+
+  it('zeroes in-memory byte buffers on purge', () => {
+    const buf = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55])
+    zeroBytes(buf)
+    expect([...buf]).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
+    expect(() => zeroBytes(undefined)).not.toThrow()
+    expect(() => zeroBytes(new Uint8Array())).not.toThrow()
   })
 })
